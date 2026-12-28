@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d2bd8">
+<link rel="icon" href="icone/icona-192.png">
+<title>Presenze e ferie</title>
+<meta name="claude:search" content="App personale per segnare le giornate di lavoro con orario di entrata e uscita, calcolare straordinari, ore mancanti, ferie e permessi. Mostra un calendario mensile colorato, i saldi aggiornati di ferie e permessi e confronta i propri conteggi con quelli della busta paga. Simile a un cartellino presenze o timesheet, con riepilogo mensile in PDF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mut:light-dark(#62656f,#9a9db0);--line:light-dark(#e3e4e9,#252838);--soft:light-dark(#f3f4f7,#161828);--acc:light-dark(#1d2bd8,#7f8bff);--accink:#fff;--ok:light-dark(#0f7a3e,#4fd08a);--bad:light-dark(#c0262d,#ff7a7f);--warn:light-dark(#a35a00,#f0b45a);
+--c-lav:light-dark(#1d2bd8,#5d6bff);--c-sw:light-dark(#0b8a8a,#36c2c2);--c-fer:light-dark(#e2541b,#ff8a5c);--c-per:light-dark(#b8860b,#e8bd47);--c-mal:light-dark(#9b2d8f,#d06ac4);--c-fest:light-dark(#8a8d99,#6b6e80);--c-ass:light-dark(#555,#999)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:24px;margin:28px 0 12px}
+header{background:var(--acc);color:var(--accink);padding:20px 16px 22px}
+header .w{max-width:760px;margin:auto}
+header p{margin:6px 0 0;opacity:.85;font-size:15px}
+main{max-width:760px;margin:auto;padding:0 16px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 14px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;width:100%}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:480px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.note{font-size:14px;color:var(--mut)}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;background:none;border-radius:0;min-height:58px;font-size:13px;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button[aria-selected=true]{color:var(--acc);font-weight:700}
+nav.tabs svg{width:22px;height:22px}
+section[hidden]{display:none}
+/* oggi */
+.today{margin-top:18px;border:1px solid var(--line);border-radius:16px;padding:16px}
+.today .big{font-family:Spectral,serif;font-size:44px;line-height:1}
+.stamp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.stamp button{min-height:64px;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{display:block;font-size:26px;font-family:Spectral,serif;line-height:1.1}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi.acc b{color:var(--acc)}
+/* calendario */
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 10px}
+.mhead h2{margin:0;text-transform:capitalize}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dw{font-size:12px;color:var(--mut);text-align:center;padding:4px 0}
+.cal button{min-height:62px;padding:4px;border-radius:10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;font-size:12px;text-align:left;background:var(--soft);border:1px solid transparent;position:relative;overflow:hidden}
+.cal button .n{font-weight:700;font-size:14px}
+.cal button.we{background:transparent;border-color:var(--line)}
+.cal button.hol .n{color:var(--bad)}
+.cal button.now{border:2px solid var(--acc)}
+.cal button[data-t]{color:#fff}
+.cal button[data-t] .n{color:#fff}
+.cal button .x{font-size:11px;line-height:1.2;white-space:nowrap}
+.cal button .ex{position:absolute;top:4px;right:5px;font-size:11px;font-weight:700}
+[data-t=lavoro]{background:var(--c-lav)!important}[data-t=sw]{background:var(--c-sw)!important}[data-t=ferie]{background:var(--c-fer)!important}[data-t=permesso]{background:var(--c-per)!important}[data-t=malattia]{background:var(--c-mal)!important}[data-t=festivo]{background:var(--c-fest)!important}[data-t=assenza]{background:var(--c-ass)!important}
+.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mut);margin:10px 0}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* saldi */
+.bal{border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.bal .v{font-family:Spectral,serif;font-size:40px;line-height:1;color:var(--acc)}
+.bar{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin:10px 0 6px;display:flex}
+.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:17px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+/* dialog */
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet[hidden]{display:none}
+.sheet>div{background:var(--bg);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+@media(min-width:600px){.sheet{align-items:center}.sheet>div{border-radius:18px}}
+.types{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.types button{min-height:40px;font-size:14px}
+.types button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.calc{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:15px;margin:12px 0}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:30;max-width:90vw}
+.toast[hidden]{display:none}
+.status{font-size:13px;margin-top:8px;opacity:.85}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="w">
+  <h1>Presenze e ferie</h1>
+  <p id="hsub">Timbrature, straordinari, ferie e permessi, controllati contro la busta paga.</p>
+  <div class="status" id="stato">Caricamento dati…</div>
+</div></header>
+
+<main>
+<!-- OGGI -->
+<section id="v-oggi">
+  <div class="today">
+    <div class="row" style="justify-content:space-between">
+      <div><div class="note" id="o-data"></div><div class="big" id="o-ore">0:00</div><div class="note" id="o-info">Nessuna timbratura oggi</div></div>
+      <button id="o-edit">Modifica giornata</button>
+    </div>
+    <div class="stamp">
+      <button class="pri" id="o-in">Timbra entrata</button>
+      <button id="o-out">Timbra uscita</button>
+    </div>
+  </div>
+  <h2>Questo mese</h2>
+  <div class="kpis" id="o-kpi"></div>
+  <h2>Saldi oggi</h2>
+  <div class="kpis" id="o-bal"></div>
+</section>
+
+<!-- MESE -->
+<section id="v-mese" hidden>
+  <div class="mhead">
+    <button id="m-prev" aria-label="Mese precedente">‹</button>
+    <h2 id="m-tit"></h2>
+    <button id="m-next" aria-label="Mese successivo">›</button>
+  </div>
+  <div class="cal" id="cal"></div>
+  <div class="leg" id="leg"></div>
+  <div class="kpis" id="m-kpi"></div>
+  <div class="row" style="margin:16px 0">
+    <button class="pri" id="m-pdf">Scarica riepilogo PDF</button>
+  </div>
+  <div class="note" id="m-pdfmsg"></div>
+</section>
+
+<!-- SALDI -->
+<section id="v-saldi" hidden>
+  <h2>Ferie e permessi</h2>
+  <div id="s-box"></div>
+  <p class="note" id="s-base"></p>
+</section>
+
+<!-- BUSTA -->
+<section id="v-busta" hidden>
+  <h2>Confronto con la busta paga</h2>
+  <p class="note">Per ogni busta inserisci i numeri stampati: l'app li confronta con quello che hai registrato tu. Nella tua azienda gli straordinari arrivano in busta il mese dopo (la busta di novembre paga le ore di ottobre).</p>
+  <div id="b-list"></div>
+  <details class="card" id="b-form">
+    <summary>Aggiungi o modifica una busta</summary>
+    <div class="grid2">
+      <div><label for="b-mese">Mese della busta</label><input type="month" id="b-mese"></div>
+      <div><label for="b-var">Ore e straordinari riferiti a</label><input type="month" id="b-var"></div>
+      <div><label for="b-ord">Ore ordinarie (libro unico)</label><input type="number" step="0.01" inputmode="decimal" id="b-ord"></div>
+      <div><label for="b-str">Ore straordinarie</label><input type="number" step="0.01" inputmode="decimal" id="b-str"></div>
+      <div><label for="b-streur">Importo straordinari €</label><input type="number" step="0.01" inputmode="decimal" id="b-streur"></div>
+      <div><label for="b-tick">Giorni buoni pasto</label><input type="number" step="1" inputmode="numeric" id="b-tick"></div>
+      <div><label for="b-fs">Saldo ferie (ore)</label><input type="number" step="0.01" inputmode="decimal" id="b-fs"></div>
+      <div><label for="b-ps">Saldo permessi PAR (ore)</label><input type="number" step="0.01" inputmode="decimal" id="b-ps"></div>
+      <div><label for="b-fg">Ferie godute nell'anno (ore)</label><input type="number" step="0.01" inputmode="decimal" id="b-fg"></div>
+      <div><label for="b-pg">Permessi goduti nell'anno (ore)</label><input type="number" step="0.01" inputmode="decimal" id="b-pg"></div>
+      <div><label for="b-net">Netto del mese €</label><input type="number" step="0.01" inputmode="decimal" id="b-net"></div>
+    </div>
+    <div style="margin-top:10px"><label for="b-nota">Note</label><input id="b-nota"></div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="b-save">Salva busta</button><button id="b-del">Elimina</button></div>
+  </details>
+</section>
+
+<!-- IMPOSTAZIONI -->
+<section id="v-imp" hidden>
+  <h2>Contratto e orario</h2>
+  <div class="grid3">
+    <div><label for="c-ore">Ore al giorno</label><input type="number" step="0.25" id="c-ore" data-k="ore"></div>
+    <div><label for="c-pausa">Pausa pranzo (min)</label><input type="number" step="5" id="c-pausa" data-k="pausa"></div>
+    <div><label for="c-blk">Straordinari a blocchi di (min)</label><input type="number" step="5" id="c-blk" data-k="blk"></div>
+    <div><label for="c-ein">Entrata abituale</label><input type="time" id="c-ein" data-k="ein"></div>
+    <div><label for="c-eout">Uscita abituale</label><input type="time" id="c-eout" data-k="eout"></div>
+    <div><label for="c-patr">Santo patrono (gg/mm)</label><input id="c-patr" placeholder="es. 26/05" data-k="patr"></div>
+  </div>
+  <h2>Paga</h2>
+  <div class="grid3">
+    <div><label for="c-paga">Paga oraria €</label><input type="number" step="0.00001" id="c-paga" data-k="paga"></div>
+    <div><label for="c-mag">Maggiorazione straordinario %</label><input type="number" step="1" id="c-mag" data-k="mag"></div>
+    <div><label for="c-magsab">Maggiorazione sabato %</label><input type="number" step="1" id="c-magsab" data-k="magsab"></div>
+  </div>
+  <h2>Saldi di partenza</h2>
+  <p class="note">Copia i numeri della colonna "Saldo" dell'ultima busta. L'app aggiunge la maturazione di ogni mese successivo e toglie le ferie e i permessi che segni dopo la data indicata.</p>
+  <div class="grid2">
+    <div><label for="c-sf">Saldo ferie (ore)</label><input type="number" step="0.00001" id="c-sf" data-k="sf"></div>
+    <div><label for="c-sp">Saldo permessi PAR (ore)</label><input type="number" step="0.00001" id="c-sp" data-k="sp"></div>
+    <div><label for="c-mf">Ferie maturate al mese (ore)</label><input type="number" step="0.00001" id="c-mf" data-k="mf"></div>
+    <div><label for="c-mp">Permessi maturati al mese (ore)</label><input type="number" step="0.00001" id="c-mp" data-k="mp"></div>
+    <div><label for="c-mat">Maturazione già inclusa fino a</label><input type="month" id="c-mat" data-k="mat"></div>
+    <div><label for="c-god">Godute già scalate fino al</label><input type="date" id="c-god" data-k="god"></div>
+  </div>
+  <h2>Copia di sicurezza</h2>
+  <div class="row"><button id="x-exp">Scarica backup</button><label for="x-imp" style="margin:0"><span class="note">Ripristina da file:</span></label><input type="file" id="x-imp" accept=".json,application/json" style="max-width:260px"></div>
+  <p class="note" id="x-msg"></p>
+</section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-v="oggi" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Oggi</button>
+  <button role="tab" data-v="mese"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Mese</button>
+  <button role="tab" data-v="saldi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Saldi</button>
+  <button role="tab" data-v="busta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>Busta</button>
+  <button role="tab" data-v="imp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Impostazioni</button>
+</nav>
+
+<!-- editor giornata -->
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="d-tit">
+  <div class="row" style="justify-content:space-between"><h2 id="d-tit" style="margin:0;font-size:22px"></h2><button id="d-close" aria-label="Chiudi">✕</button></div>
+  <div class="note" id="d-hol"></div>
+  <div class="types" id="d-types"></div>
+  <div id="d-times" class="grid3">
+    <div><label for="d-e">Entrata</label><input type="time" id="d-e"></div>
+    <div><label for="d-u">Uscita</label><input type="time" id="d-u"></div>
+    <div><label for="d-p">Pausa (min)</label><input type="number" step="5" inputmode="numeric" id="d-p"></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div><label for="d-fe">Ore di ferie</label><input type="number" step="0.5" inputmode="decimal" id="d-fe"></div>
+    <div><label for="d-pe">Ore di permesso</label><input type="number" step="0.5" inputmode="decimal" id="d-pe"></div>
+  </div>
+  <div class="calc" id="d-calc"></div>
+  <div><label for="d-n">Nota</label><input id="d-n" placeholder="es. trasferta, riunione lunga…"></div>
+  <div class="row" style="margin-top:14px"><button class="pri" id="d-save">Salva</button><button id="d-clear">Svuota giornata</button></div>
+</div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const ym=(y,m)=>y+'-'+pad(m+1);
+const mi=s=>{const[y,m]=s.split('-').map(Number);return y*12+m-1};
+const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const GG=['dom','lun','mar','mer','gio','ven','sab'];
+const TIPI=[['lavoro','In ufficio'],['ferie','Ferie'],['permesso','Permesso'],['malattia','Malattia'],['festivo','Festivo/chiuso'],['assenza','Altra assenza']];
+const TN=Object.fromEntries(TIPI);
+const hm=m=>{m=Math.round(m);const s=m<0?'-':'';m=Math.abs(m);return s+Math.floor(m/60)+':'+pad(m%60)};
+const hd=h=>(Math.round(h*100)/100).toLocaleString('it-IT',{maximumFractionDigits:2});
+const eur=v=>v.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const tmin=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
+
+const DEF={ore:8,pausa:60,blk:30,ein:'08:30',eout:'17:30',patr:'',paga:0,mag:25,magsab:25,sf:0,sp:0,mf:13.33333,mp:8.66667,mat:'',god:''};
+let S={cfg:{...DEF},giorni:{},buste:{}};
+let db=null,dbOk=false;
+try{const c=JSON.parse(localStorage.getItem('pf-cache')||'null');if(c&&c.giorni)S={cfg:{...DEF,...c.cfg},giorni:c.giorni,buste:c.buste||{}}}catch(e){}
+const cache=()=>{try{localStorage.setItem('pf-cache',JSON.stringify(S))}catch(e){}};
+const C=()=>S.cfg;
+
+/* festività */
+const pasqua=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)};
+const hcache={};
+function festivi(y){
+  if(hcache[y+C().patr])return hcache[y+C().patr];
+  const f={[y+'-01-01']:'Capodanno',[y+'-01-06']:'Epifania',[y+'-04-25']:'Liberazione',[y+'-05-01']:'Festa del lavoro',[y+'-06-02']:'Festa della Repubblica',[y+'-08-15']:'Ferragosto',[y+'-11-01']:'Ognissanti',[y+'-12-08']:'Immacolata',[y+'-12-25']:'Natale',[y+'-12-26']:'Santo Stefano'};
+  if(y>=2026)f[y+'-10-04']='San Francesco';
+  const p=pasqua(y);f[iso(p)]='Pasqua';const pl=new Date(p);pl.setDate(p.getDate()+1);f[iso(pl)]='Pasquetta';
+  const pm=/^(\d{1,2})\/(\d{1,2})$/.exec(C().patr||'');if(pm)f[y+'-'+pad(+pm[2])+'-'+pad(+pm[1])]='Santo patrono';
+  return hcache[y+C().patr]=f;
+}
+const fest=s=>festivi(+s.slice(0,4))[s];
+const target=s=>{const d=parse(s).getDay();return d>=1&&d<=5&&!fest(s)?C().ore*60:0};
+
+/* calcolo di una giornata */
+function calc(s,g){
+  g=g||S.giorni[s];const T=target(s),dow=parse(s).getDay();
+  const r={T,lav:0,ord:0,str:0,strSab:0,manc:0,fe:0,pe:0,t:g?.t||'',dow};
+  if(!g)return r;
+  r.fe=+g.fe||0;r.pe=+g.pe||0;
+  if(g.t==='lavoro'||g.t==='sw'){
+    const e=tmin(g.e),u=tmin(g.u);
+    if(e!=null&&u!=null){let w=u-e;if(w<0)w+=1440;w-=(+g.p||0);r.lav=Math.max(0,w)}
+    const need=Math.max(0,T-(r.fe+r.pe)*60),blk=Math.max(1,+C().blk||1);
+    if(e!=null&&u!=null){
+      const extra=r.lav-need;
+      if(T===0){r.strSab=Math.floor(r.lav/blk)*blk}
+      else if(extra>0){r.str=Math.floor(extra/blk)*blk}
+      else r.manc=-extra;
+      r.ord=Math.min(r.lav,need);
+    }
+  }
+  return r;
+}
+function mese(y,m){
+  const n=new Date(y,m+1,0).getDate();const o={lav:0,ord:0,str:0,strSab:0,manc:0,fe:0,pe:0,gu:0,gsw:0,gfer:0,gmal:0,gass:0,feriali:0,reg:0,domFest:[],righe:[]};
+  for(let d=1;d<=n;d++){const s=y+'-'+pad(m+1)+'-'+pad(d);const r=calc(s);const g=S.giorni[s];
+    if(r.T>0)o.feriali++;
+    if(fest(s)&&parse(s).getDay()===0)o.domFest.push(fest(s));
+    if(g){o.reg++;['lav','ord','str','strSab','manc','fe','pe'].forEach(k=>o[k]+=r[k]);
+      if(g.t==='lavoro')o.gu++;if(g.t==='sw')o.gsw++;if(g.t==='ferie')o.gfer++;if(g.t==='malattia')o.gmal++;if(g.t==='assenza')o.gass++;}
+    o.righe.push({s,g,r});}
+  return o;
+}
+/* saldi */
+function godute(da,a){let fe=0,pe=0;for(const[s,g]of Object.entries(S.giorni)){if((!da||s>da)&&s<=a){fe+=+g.fe||0;pe+=+g.pe||0}}return{fe,pe}}
+function saldiAl(dataGod,meseMat){
+  const c=C();const nm=c.mat?Math.max(0,mi(meseMat)-mi(c.mat)):0;const g=godute(c.god,dataGod);
+  return{f:(+c.sf||0)+nm*(+c.mf||0)-g.fe,p:(+c.sp||0)+nm*(+c.mp||0)-g.pe,nm,g};
+}
+const oggiS=()=>iso(new Date());
+function saldiOggi(){const t=oggiS();return saldiAl(t,t.slice(0,7))}
+function programmate(){const t=oggiS();let fe=0,pe=0;for(const[s,g]of Object.entries(S.giorni))if(s>t){fe+=+g.fe||0;pe+=+g.pe||0}return{fe,pe}}
+
+/* persistenza */
+let showStatus=()=>{};
+async function salvaGiorno(s,g){
+  if(g)S.giorni[s]=g;else delete S.giorni[s];cache();renderAll();
+  if(db){try{g?await db.doc('giorni/'+s).set(g):await db.doc('giorni/'+s).delete()}catch(e){toast('Non salvato online: '+(e.code||'errore')+'. Resta su questo telefono.')}}
+}
+async function salvaCfg(){cache();renderAll();if(db){try{await db.doc('cfg/main').set({...S.cfg})}catch(e){toast('Impostazioni non salvate online')}}}
+async function salvaBusta(id,b){if(b)S.buste[id]=b;else delete S.buste[id];cache();renderAll();if(db){try{b?await db.doc('buste/'+id).set(b):await db.doc('buste/'+id).delete()}catch(e){toast('Busta non salvata online')}}}
+function stato(t){$('stato').textContent=t}
+
+/* UI */
+let toastT;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
+let view='oggi',cy,cm;{const d=new Date();cy=d.getFullYear();cm=d.getMonth()}
+function show(v){view=v;document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['oggi','mese','saldi','busta','imp'].forEach(x=>$('v-'+x).hidden=x!==v);if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);renderAll();scrollTo(0,0)}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+const kpi=(v,l,cls='')=>`<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
+
+function renderOggi(){
+  const s=oggiS(),d=new Date(),g=S.giorni[s],r=calc(s);
+  $('o-data').textContent=GG[d.getDay()]+' '+d.getDate()+' '+MESI[d.getMonth()]+(fest(s)?' · '+fest(s):'');
+  let live=r.lav;
+  if(g&&g.e&&!g.u){const now=d.getHours()*60+d.getMinutes();live=Math.max(0,now-tmin(g.e)-(now-tmin(g.e)>300?(+g.p||0):0))}
+  $('o-ore').textContent=hm(live);
+  $('o-info').textContent=!g?'Nessuna timbratura oggi':g.t==='lavoro'||g.t==='sw'?(g.e?'Entrata '+g.e:'')+(g.u?' · uscita '+g.u:' · in corso')+(r.str?' · straordinario '+hm(r.str):'')+(r.strSab?' · straordinario '+hm(r.strSab):'')+(r.manc?' · mancano '+hm(r.manc):''):TN[g.t];
+  $('o-in').textContent=g?.e?'Entrata '+g.e+' (cambia)':'Timbra entrata';
+  $('o-out').textContent=g?.u?'Uscita '+g.u+' (cambia)':'Timbra uscita';
+  const t=new Date();const o=mese(t.getFullYear(),t.getMonth());
+  $('o-kpi').innerHTML=kpi(hm(o.str+o.strSab),'straordinari','acc')+kpi(hm(o.lav),'ore lavorate')+kpi(o.gu+o.gsw,'giorni lavorati')+kpi(hm(o.manc),'ore mancanti');
+  const b=saldiOggi(),h=C().ore||8;
+  $('o-bal').innerHTML=kpi(hd(b.f)+' h','ferie · '+hd(b.f/h)+' giorni','acc')+kpi(hd(b.p)+' h','permessi · '+hd(b.p/h)+' giorni','acc');
+}
+$('o-in').onclick=()=>{const s=oggiS(),d=new Date(),g={...(S.giorni[s]||{t:'lavoro',p:C().pausa})};if(!['lavoro','sw'].includes(g.t))g.t='lavoro';g.e=pad(d.getHours())+':'+pad(d.getMinutes());salvaGiorno(s,g);toast('Entrata segnata alle '+g.e)};
+$('o-out').onclick=()=>{const s=oggiS(),d=new Date(),g={...(S.giorni[s]||{t:'lavoro',p:C().pausa})};if(!['lavoro','sw'].includes(g.t))g.t='lavoro';g.u=pad(d.getHours())+':'+pad(d.getMinutes());if(!g.e){openDay(s,g);toast('Manca l\'entrata: inseriscila');return}salvaGiorno(s,g);toast('Uscita segnata alle '+g.u)};
+$('o-edit').onclick=()=>openDay(oggiS());
+
+function renderMese(){
+  $('m-tit').textContent=MESI[cm]+' '+cy;
+  const first=new Date(cy,cm,1),n=new Date(cy,cm+1,0).getDate(),off=(first.getDay()+6)%7,t=oggiS();
+  let h=['lun','mar','mer','gio','ven','sab','dom'].map(x=>`<div class="dw">${x}</div>`).join('')+'<div></div>'.repeat(off);
+  for(let d=1;d<=n;d++){const s=ym(cy,cm)+'-'+pad(d),g=S.giorni[s],r=calc(s),dow=parse(s).getDay(),f=fest(s);
+    let x='';if(g){if(g.t==='lavoro'||g.t==='sw')x=g.e?(g.e+(g.u?'–'+g.u:'')):TN[g.t];else x=TN[g.t]+(g.pe&&g.t==='permesso'?' '+hd(g.pe)+'h':'')}else if(f)x=f;
+    const ex=r.str+r.strSab;
+    h+=`<button data-d="${s}" class="${dow===0||dow===6?'we':''} ${f?'hol':''} ${s===t?'now':''}" ${g?`data-t="${g.t}"`:''} aria-label="${d} ${MESI[cm]}${g?', '+TN[g.t]:''}"><span class="n">${d}</span>${ex?`<span class="ex">+${hm(ex)}</span>`:''}${r.manc?`<span class="ex">-${hm(r.manc)}</span>`:''}<span class="x">${esc(x)}</span></button>`}
+  $('cal').innerHTML=h;
+  $('cal').querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>openDay(b.dataset.d));
+  $('leg').innerHTML=TIPI.map(([k,l])=>`<span><i style="background:var(--c-${k==='lavoro'?'lav':k==='permesso'?'per':k==='ferie'?'fer':k==='malattia'?'mal':k==='festivo'?'fest':k==='assenza'?'ass':'sw'})"></i>${l}</span>`).join('');
+  const o=mese(cy,cm),c=C(),euro=c.paga?(o.str/60)*c.paga*(1+c.mag/100)+(o.strSab/60)*c.paga*(1+c.magsab/100):0;
+  $('m-kpi').innerHTML=kpi(hm(o.str+o.strSab),'straordinari'+(o.strSab?' (di cui sab/fest '+hm(o.strSab)+')':''),'acc')+(euro?kpi(eur(euro),'valore straordinari lordo, stima'):'')+kpi(hm(o.ord),'ore ordinarie')+kpi(o.gu+o.gsw,'giorni lavorati')+kpi(hd(o.fe)+' h','ferie usate')+kpi(hd(o.pe)+' h','permessi usati')+kpi(hm(o.manc),'ore mancanti')+kpi(o.reg+' / '+o.feriali,'giorni segnati / lavorativi')+(o.domFest.length?kpi(o.domFest.length,'festività di domenica ('+o.domFest.join(', ')+'): spetta un giorno pagato in più','warn'):'');
+}
+$('m-prev').onclick=()=>{cm--;if(cm<0){cm=11;cy--}renderMese()};
+$('m-next').onclick=()=>{cm++;if(cm>11){cm=0;cy++}renderMese()};
+
+function renderSaldi(){
+  const b=saldiOggi(),p=programmate(),c=C(),h=c.ore||8;
+  const box=(tit,v,prog,mat)=>{const after=v-prog;const tot=Math.max(v,0.01);return `<div class="bal"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="note">${tit} disponibili oggi</div><div class="v">${hd(v)} h</div><div class="note">${hd(v/h)} giorni da ${hd(h)} ore</div></div><div style="text-align:right"><div class="note">Già programmate</div><b>${hd(prog)} h</b><div class="note">Dopo: ${hd(after)} h</div></div></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,after/tot*100))}%;background:var(--acc)"></i><i style="width:${Math.max(0,Math.min(100,prog/tot*100))}%;background:var(--warn)"></i></div><div class="note">Maturi ${hd(mat)} h al mese</div></div>`};
+  $('s-box').innerHTML=box('Ferie',b.f,p.fe,c.mf)+box('Permessi (PAR)',b.p,p.pe,c.mp)+
+    `<div class="card"><h3>Come è calcolato</h3><table class="scroll"><tbody>
+    <tr><td>Saldo di partenza ferie / permessi</td><td class="num">${hd(c.sf)} / ${hd(c.sp)} h</td></tr>
+    <tr><td>Mesi maturati dopo ${c.mat?MESI[+c.mat.slice(5)-1]+' '+c.mat.slice(0,4):'—'}</td><td class="num">${b.nm} × (${hd(c.mf)} / ${hd(c.mp)})</td></tr>
+    <tr><td>Godute segnate dopo ${c.god?parse(c.god).toLocaleDateString('it-IT'):'—'}</td><td class="num">${hd(b.g.fe)} / ${hd(b.g.pe)} h</td></tr></tbody></table></div>`;
+  $('s-base').textContent=c.mat?'':'Imposta i saldi di partenza in Impostazioni per avere numeri giusti.';
+}
+
+function diffCell(mio,loro,fmt,tol=0.01){if(loro==null||loro===''||isNaN(loro))return'<td class="num">—</td>';const d=mio-loro;return `<td class="num ${Math.abs(d)<=tol?'ok':d>0?'bad':'warn'}">${Math.abs(d)<=tol?'uguale':(d>0?'+':'')+fmt(d)}</td>`}
+function renderBusta(){
+  const ids=Object.keys(S.buste).sort().reverse();
+  if(!ids.length){$('b-list').innerHTML='<p class="note">Nessuna busta inserita.</p>';return}
+  $('b-list').innerHTML=ids.map(id=>{const b=S.buste[id],c=C();const vy=+(b.var||id).slice(0,4),vm=+(b.var||id).slice(5)-1;const o=mese(vy,vm);
+    const ultimoVar=new Date(vy,vm+1,0);const sal=saldiAl(iso(ultimoVar),id);
+    const mioStr=(o.str+o.strSab)/60,mioEur=c.paga?(o.str/60)*c.paga*(1+c.mag/100)+(o.strSab/60)*c.paga*(1+c.magsab/100):null;
+    const base=c.mat&&mi(id)<=mi(c.mat);
+    const r=(l,mio,loro,fmt,u='')=>`<tr><td>${l}</td><td class="num">${mio==null?'—':fmt(mio)+u}</td><td class="num">${loro==null||loro===''?'—':fmt(+loro)+u}</td>${mio==null?'<td class="num">—</td>':diffCell(mio,loro===''||loro==null?null:+loro,fmt)}</tr>`;
+    return `<div class="card"><div class="row" style="justify-content:space-between"><h3>Busta di ${MESI[+id.slice(5)-1]} ${id.slice(0,4)}</h3><button data-b="${id}">Modifica</button></div>
+    <div class="note">Ore e straordinari di ${MESI[vm]} ${vy} · hai segnato ${o.reg} giorni su ${o.feriali} lavorativi${o.reg<o.feriali?' (il confronto è affidabile solo con il mese completo)':''}</div>
+    <table class="stack"><thead><tr><th>Voce</th><th class="num">Miei conti</th><th class="num">Busta</th><th class="num">Differenza</th></tr></thead><tbody>
+    ${r('Ore ordinarie',o.reg?o.ord/60:null,b.ord,hd,' h')}
+    ${r('Ore straordinarie',o.reg?mioStr:null,b.str,hd,' h')}
+    ${r('Importo straordinari',o.reg&&mioEur!=null?mioEur:null,b.streur,v=>eur(v))}
+    ${r('Buoni pasto (giorni)',o.reg?o.gu+o.gsw:null,b.tick,v=>String(Math.round(v)))}
+    ${r('Saldo ferie',base?null:sal.f,b.fs,hd,' h')}
+    ${r('Saldo permessi',base?null:sal.p,b.ps,hd,' h')}
+    </tbody></table>
+    ${b.net?`<p class="note">Netto del mese: <b>${eur(+b.net)}</b>${b.fg!=null&&b.fg!==''?' · ferie godute nell\'anno '+hd(+b.fg)+' h':''}${b.pg!=null&&b.pg!==''?' · permessi goduti '+hd(+b.pg)+' h':''}</p>`:''}
+    ${base?'<p class="note">Questa busta è il punto di partenza dei saldi, quindi non ha confronto sui saldi.</p>':''}
+    ${b.nota?`<p class="note">${esc(b.nota)}</p>`:''}
+    <p class="note">In rosso: tu hai più ore della busta (potrebbero mancarti soldi). In arancio: la busta ne ha più di te (forse hai dimenticato di segnare qualcosa).</p></div>`}).join('');
+  $('b-list').querySelectorAll('button[data-b]').forEach(x=>x.onclick=()=>editBusta(x.dataset.b));
+}
+const BF=['ord','str','streur','tick','fs','ps','fg','pg','net'];
+function editBusta(id){const b=S.buste[id]||{};$('b-mese').value=id;$('b-var').value=b.var||'';BF.forEach(k=>$('b-'+k).value=b[k]??'');$('b-nota').value=b.nota||'';$('b-form').open=true;$('b-form').scrollIntoView({behavior:'smooth'})}
+$('b-mese').onchange=e=>{const v=e.target.value;if(v&&!$('b-var').value){const n=mi(v)-1;$('b-var').value=Math.floor(n/12)+'-'+pad(n%12+1)}};
+$('b-save').onclick=()=>{const id=$('b-mese').value;if(!id){toast('Scegli il mese della busta');return}const b={var:$('b-var').value||id};BF.forEach(k=>{const v=$('b-'+k).value;if(v!=='')b[k]=+v});const n=$('b-nota').value.trim();if(n)b.nota=n;salvaBusta(id,b);$('b-form').open=false;toast('Busta salvata')};
+$('b-del').onclick=()=>{const id=$('b-mese').value;if(!S.buste[id])return;if($('b-del').dataset.c!==id){$('b-del').dataset.c=id;$('b-del').textContent='Tocca di nuovo per eliminare';return}$('b-del').dataset.c='';$('b-del').textContent='Elimina';salvaBusta(id,null);$('b-form').open=false};
+
+function renderImp(){document.querySelectorAll('#v-imp [data-k]').forEach(i=>{if(document.activeElement!==i)i.value=S.cfg[i.dataset.k]??''})}
+document.querySelectorAll('#v-imp [data-k]').forEach(i=>i.onchange=()=>{const k=i.dataset.k;S.cfg[k]=i.type==='number'?(i.value===''?0:+i.value):i.value;for(const x in hcache)delete hcache[x];salvaCfg();toast('Salvato')});
+
+/* editor giornata */
+let ed=null;
+function openDay(s,pre){
+  const g=pre||S.giorni[s]||{};const d=parse(s);
+  ed={s,g:{t:g.t||'',e:g.e||'',u:g.u||'',p:g.p??'',fe:g.fe??'',pe:g.pe??'',n:g.n||''}};
+  fillEd();$('sheet').hidden=false;$('d-close').focus();snap();
+}
+function fillEd(){
+  const{s,g}=ed;const d=parse(s);
+  $('d-tit').textContent=GG[d.getDay()]+' '+d.getDate()+' '+MESI[d.getMonth()];
+  $('d-hol').textContent=(fest(s)?fest(s)+'. ':'')+(target(s)?'Giorno lavorativo: '+hd(C().ore)+' ore':'Non lavorativo: le ore lavorate contano tutte come straordinario');
+  $('d-types').innerHTML=TIPI.map(([k,l])=>`<button data-k="${k}" aria-pressed="${g.t===k}">${l}</button>`).join('');
+  $('d-types').querySelectorAll('button').forEach(b=>b.onclick=()=>setTipo(b.dataset.k));
+  ['e','u','p','fe','pe','n'].forEach(k=>$('d-'+k).value=g[k]??'');
+  $('d-times').style.display=g.t==='lavoro'||g.t==='sw'?'':'none';
+  calcEd();
+}
+function setTipo(k){const T=target(ed.s)/60,g=ed.g;g.t=k;
+  if(k==='lavoro'||k==='sw'){if(!g.e)g.e=C().ein;if(!g.u)g.u=C().eout;if(g.p==='')g.p=C().pausa;if(+g.fe===T)g.fe='';if(+g.pe===T)g.pe=''}
+  if(k==='ferie'){g.fe=T;g.pe='';g.e=g.u=''}
+  if(k==='permesso'){g.pe=T;g.fe='';g.e=g.u=''}
+  if(['malattia','festivo','assenza'].includes(k)){g.fe=g.pe='';g.e=g.u=''}
+  fillEd();snap()}
+function readEd(){['e','u','p','fe','pe','n'].forEach(k=>ed.g[k]=$('d-'+k).value)}
+function calcEd(){readEd();const g=clean(ed.g);const r=calc(ed.s,g);
+  let t='';if(!g){t='Giornata vuota'}else if(g.t==='lavoro'||g.t==='sw'){t=`Lavorate <b>${hm(r.lav)}</b>`+(r.str?` · straordinario <b>${hm(r.str)}</b>`:'')+(r.strSab?` · straordinario <b>${hm(r.strSab)}</b>`:'')+(r.manc?` · <span class="warn">mancano ${hm(r.manc)}</span> (coprile con un permesso?)`:'');const extra=r.lav-Math.max(0,r.T-(r.fe+r.pe)*60);if(r.T&&extra>0&&extra%C().blk)t+=` <span class="note">(${hm(extra%C().blk)} non contati: blocchi da ${C().blk} min)</span>`}else t=TN[g.t]+(r.fe?' · '+hd(r.fe)+' h di ferie':'')+(r.pe?' · '+hd(r.pe)+' h di permesso':'');
+  $('d-calc').innerHTML=t}
+function clean(g){if(!g.t&&!g.fe&&!g.pe)return null;const o={t:g.t||'lavoro'};if(g.e)o.e=g.e;if(g.u)o.u=g.u;if(g.p!==''&&g.p!=null)o.p=+g.p;if(+g.fe)o.fe=+g.fe;if(+g.pe)o.pe=+g.pe;if(g.n&&g.n.trim())o.n=g.n.trim();return o}
+['e','u','p','fe','pe','n'].forEach(k=>$('d-'+k).addEventListener('input',()=>{calcEd();snap()}));
+function closeEd(){$('sheet').hidden=true;ed=null;snap()}
+$('d-close').onclick=closeEd;
+$('sheet').onclick=e=>{if(e.target===$('sheet'))closeEd()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&ed)closeEd()});
+$('d-save').onclick=()=>{readEd();const g=clean(ed.g);if(g&&(g.t==='lavoro'||g.t==='sw')&&g.e&&g.u&&g.u===g.e){toast('Entrata e uscita uguali');return}salvaGiorno(ed.s,g);closeEd();toast('Giornata salvata')};
+$('d-clear').onclick=()=>{salvaGiorno(ed.s,null);closeEd();toast('Giornata svuotata')};
+
+function renderAll(){({oggi:renderOggi,mese:renderMese,saldi:renderSaldi,busta:renderBusta,imp:renderImp})[view]()}
+
+/* PDF */
+let dl=null;
+const SOLO=!window.claude;
+if(SOLO){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.appendChild(l);if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+const fileDl={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return{status:'saved'}}};
+if(SOLO)dl=fileDl;
+function loadJsPDF(){return window.jspdf?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src=SOLO?'jspdf.umd.min.js':'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
+$('m-pdf').onclick=async()=>{
+  const msg=$('m-pdfmsg');msg.textContent='Preparo il PDF…';
+  try{await loadJsPDF()}catch(e){msg.textContent='Non riesco a caricare il generatore PDF. Riprova più tardi.';return}
+  const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});const o=mese(cy,cm),c=C();
+  const fine=new Date(cy,cm+1,0);const sal=saldiAl(iso(fine)<oggiS()?iso(fine):oggiS(),ym(cy,cm));
+  let y=18;doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Riepilogo presenze - '+MESI[cm]+' '+cy,14,y);y+=8;
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(100);doc.text('Creato il '+new Date().toLocaleDateString('it-IT'),14,y);doc.setTextColor(0);y+=8;
+  const euro=c.paga?(o.str/60)*c.paga*(1+c.mag/100)+(o.strSab/60)*c.paga*(1+c.magsab/100):0;
+  const tot=[['Giorni lavorati',String(o.gu+o.gsw)],['Ore lavorate',hm(o.lav)],['Ore ordinarie',hm(o.ord)],['Straordinari feriali',hm(o.str)],['Straordinari sabato/festivi',hm(o.strSab)],['Ore mancanti',hm(o.manc)],['Ferie usate',hd(o.fe)+' h'],['Permessi usati',hd(o.pe)+' h'],['Giorni di malattia',String(o.gmal)]];
+  if(euro)tot.push(['Valore straordinari (stima lorda)',eur(euro)]);
+  tot.push(['Saldo ferie a fine mese',hd(sal.f)+' h'],['Saldo permessi a fine mese',hd(sal.p)+' h']);
+  doc.setFontSize(11);tot.forEach(([a,b],i)=>{const col=i%2,x=14+col*95,yy=y+Math.floor(i/2)*7;doc.setTextColor(100);doc.text(a,x,yy);doc.setTextColor(0);doc.text(b,x+88,yy,{align:'right'})});
+  y+=Math.ceil(tot.length/2)*7+6;
+  const cols=[['Giorno',14],['Tipo',38],['Entrata',72],['Uscita',90],['Pausa',108],['Ore',124],['Straord.',140],['Fer/Perm',160],['Nota',180]];
+  const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(9);cols.forEach(([t,x])=>doc.text(t,x,y));doc.setFont('helvetica','normal');y+=2;doc.line(14,y,196,y);y+=5};
+  head();
+  o.righe.forEach(({s,g,r})=>{if(y>282){doc.addPage();y=18;head()}const d=parse(s);const f=fest(s);
+    const cells=[GG[d.getDay()]+' '+d.getDate(),g?TN[g.t]:(f||''),g?.e||'',g?.u||'',g&&g.p!=null&&g.e?String(g.p)+"'":'',r.lav?hm(r.lav):'',r.str+r.strSab?hm(r.str+r.strSab):(r.manc?'-'+hm(r.manc):''),(r.fe?hd(r.fe)+'F ':'')+(r.pe?hd(r.pe)+'P':''),(g?.n||'').slice(0,14)];
+    if(d.getDay()===0||d.getDay()===6||f)doc.setTextColor(130);
+    cells.forEach((t,i)=>doc.text(String(t),cols[i][1],y));doc.setTextColor(0);y+=5.2});
+  try{dl=dl||await window.claude?.use?.('downloads')}catch(e){}
+  if(!dl){msg.textContent='Il salvataggio dei file non è disponibile qui: apri l\'app nel browser per scaricare il PDF.';return}
+  try{await dl.save({filename:'presenze-'+ym(cy,cm)+'.pdf',data:doc.output('blob')});msg.textContent='PDF pronto.'}
+  catch(e){msg.textContent=e.code==='declined'?'Download annullato.':e.code==='host_unavailable'?'L\'app Claude su Android non può salvare file: apri la pagina nel browser del telefono per scaricare il PDF.':'Non è stato possibile salvare il PDF ('+(e.code||'errore')+').'}
+};
+/* backup */
+$('x-exp').onclick=async()=>{try{dl=dl||await window.claude?.use?.('downloads')}catch(e){}if(!dl){$('x-msg').textContent='Download non disponibile in questa vista.';return}try{await dl.save({filename:'presenze-backup-'+oggiS()+'.json',data:JSON.stringify(S,null,1)});$('x-msg').textContent='Backup salvato.'}catch(e){$('x-msg').textContent=e.code==='declined'?'Annullato.':'Backup non salvato ('+(e.code||'errore')+').'}};
+$('x-imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.giorni)throw 0;
+  for(const[s,g]of Object.entries(d.giorni))if(/^\d{4}-\d{2}-\d{2}$/.test(s))await salvaGiorno(s,g);
+  for(const[s,b]of Object.entries(d.buste||{}))if(/^\d{4}-\d{2}$/.test(s))await salvaBusta(s,b);
+  if(d.cfg){S.cfg={...DEF,...d.cfg};await salvaCfg()}$('x-msg').textContent='Ripristino completato.'}catch(x){$('x-msg').textContent='File non valido.'}e.target.value=''};
+
+/* hot reload: tieni aperto l'editor */
+function snap(){window.claude?.hot?.snapshot?.(()=>({view,cy,cm,ed:ed&&{s:ed.s,g:{...ed.g}}}))}
+function start(d){
+  if(d&&d.view){view=d.view;cy=d.cy??cy;cm=d.cm??cm}else{const h=location.hash.slice(1);if(['oggi','mese','saldi','busta','imp'].includes(h))view=h}
+  show(view);if(d&&d.ed){openDay(d.ed.s,d.ed.g)}
+}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h!==view&&['oggi','mese','saldi','busta','imp'].includes(h))show(h)});
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+setInterval(()=>{if(view==='oggi')renderOggi()},60000);
+
+/* database */
+(async()=>{
+  try{db=await window.claude?.use?.('db')}catch(e){db=null}
+  if(!db){stato(SOLO?'Dati salvati su questo telefono. Ogni tanto scarica un backup da Impostazioni.':'Dati salvati solo su questo dispositivo.');return}
+  let got={c:0,g:0,b:0};const tm=setTimeout(()=>stato('Non riesco a raggiungere il salvataggio online: mostro la copia sul telefono.'),10000);
+  const done=()=>{if(got.c&&got.g&&got.b){clearTimeout(tm);stato('Dati salvati nel tuo account, aggiornati.')}};
+  db.doc('cfg/main').onSnapshot(s=>{if(s.exists)S.cfg={...DEF,...s.data()};if(!s.metadata.fromCache)got.c=1;for(const x in hcache)delete hcache[x];cache();renderAll();done()},e=>stato('Errore nel caricamento ('+e.code+')'));
+  db.collection('giorni').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]={...d.data()});S.giorni=o;if(!s.metadata.fromCache)got.g=1;cache();if(!ed)renderAll();done()},e=>stato('Errore nel caricamento ('+e.code+')'));
+  db.collection('buste').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]={...d.data()});S.buste=o;if(!s.metadata.fromCache)got.b=1;cache();renderAll();done()},e=>stato('Errore nel caricamento ('+e.code+')'));
+})();
+}
+</script>
+</body>
+</html>
