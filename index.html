@@ -57,6 +57,7 @@ section[hidden]{display:none}
 .cal button.we{background:transparent;border-color:var(--line)}
 .cal button.hol .n{color:var(--bad)}
 .cal button.now{border:2px solid var(--acc)}
+.cal button.auto{opacity:.62}
 .cal button[data-t]{color:#fff}
 .cal button[data-t] .n{color:#fff}
 .cal button .x{font-size:11px;line-height:1.2;white-space:nowrap}
@@ -98,7 +99,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <body>
 <header><div class="w">
   <h1>Presenze e ferie</h1>
-  <p id="hsub">Timbrature, straordinari, ferie e permessi, controllati contro la busta paga.</p>
+  <p id="hsub">Giornate, straordinari, ferie e permessi, controllati contro la busta paga.</p>
   <div class="status" id="stato">Caricamento dati…</div>
 </div></header>
 
@@ -111,8 +112,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
       <button id="o-edit">Modifica giornata</button>
     </div>
     <div class="stamp">
-      <button class="pri" id="o-in">Timbra entrata</button>
-      <button id="o-out">Timbra uscita</button>
+      <button class="pri" id="o-plus">+30 min straordinario</button>
+      <button id="o-minus">Togli 30 min</button>
     </div>
   </div>
   <h2>Questo mese</h2>
@@ -180,6 +181,11 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
     <div><label for="c-eout">Uscita abituale</label><input type="time" id="c-eout" data-k="eout"></div>
     <div><label for="c-patr">Santo patrono (gg/mm)</label><input id="c-patr" placeholder="es. 26/05" data-k="patr"></div>
   </div>
+  <div class="grid2" style="margin-top:12px">
+    <div><label for="c-auto">Giornate normali automatiche</label><select id="c-auto" data-k="auto"><option value="1">Sì, non serve timbrare</option><option value="0">No, segno ogni giorno</option></select></div>
+    <div><label for="c-autoda">A partire dal</label><input type="date" id="c-autoda" data-k="autoDa"></div>
+  </div>
+  <p class="note">Ogni giorno feriale non festivo già passato conta da solo come giornata normale con l'orario abituale. Segna solo le eccezioni: straordinari, ferie, permessi, malattia, sabati.</p>
   <h2>Paga</h2>
   <div class="grid3">
     <div><label for="c-paga">Paga oraria €</label><input type="number" step="0.00001" id="c-paga" data-k="paga"></div>
@@ -226,7 +232,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   </div>
   <div class="calc" id="d-calc"></div>
   <div><label for="d-n">Nota</label><input id="d-n" placeholder="es. trasferta, riunione lunga…"></div>
-  <div class="row" style="margin-top:14px"><button class="pri" id="d-save">Salva</button><button id="d-clear">Svuota giornata</button></div>
+  <div class="row" style="margin-top:14px"><button class="pri" id="d-save">Salva</button><button id="d-clear">Ripristina giornata normale</button></div>
 </div></div>
 <div class="toast" id="toast" hidden></div>
 
@@ -248,7 +254,7 @@ const hd=h=>(Math.round(h*100)/100).toLocaleString('it-IT',{maximumFractionDigit
 const eur=v=>v.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const tmin=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
 
-const DEF={ore:8,pausa:60,blk:30,ein:'08:30',eout:'17:30',patr:'',paga:0,mag:25,magsab:25,sf:0,sp:0,mf:13.33333,mp:8.66667,mat:'',god:''};
+const DEF={ore:8,pausa:60,blk:30,ein:'08:30',eout:'17:30',patr:'',paga:0,mag:25,magsab:25,sf:0,sp:0,mf:13.33333,mp:8.66667,mat:'',god:'',auto:1,autoDa:''};
 let S={cfg:{...DEF},giorni:{},buste:{}};
 let db=null,dbOk=false;
 try{const c=JSON.parse(localStorage.getItem('pf-cache')||'null');if(c&&c.giorni)S={cfg:{...DEF,...c.cfg},giorni:c.giorni,buste:c.buste||{}}}catch(e){}
@@ -268,10 +274,13 @@ function festivi(y){
 }
 const fest=s=>festivi(+s.slice(0,4))[s];
 const target=s=>{const d=parse(s).getDay();return d>=1&&d<=5&&!fest(s)?C().ore*60:0};
+/* giornata normale automatica: feriale, non festivo, già passato (oggi incluso), dopo la data di inizio */
+const isAuto=s=>!S.giorni[s]&&+C().auto&&C().autoDa&&s>=C().autoDa&&s<=oggiS()&&target(s)>0;
+const getG=s=>S.giorni[s]||(isAuto(s)?{t:'lavoro',e:C().ein,u:C().eout,p:+C().pausa||0,auto:1}:null);
 
 /* calcolo di una giornata */
 function calc(s,g){
-  g=g||S.giorni[s];const T=target(s),dow=parse(s).getDay();
+  g=g||getG(s);const T=target(s),dow=parse(s).getDay();
   const r={T,lav:0,ord:0,str:0,strSab:0,manc:0,fe:0,pe:0,t:g?.t||'',dow};
   if(!g)return r;
   r.fe=+g.fe||0;r.pe=+g.pe||0;
@@ -291,7 +300,7 @@ function calc(s,g){
 }
 function mese(y,m){
   const n=new Date(y,m+1,0).getDate();const o={lav:0,ord:0,str:0,strSab:0,manc:0,fe:0,pe:0,gu:0,gsw:0,gfer:0,gmal:0,gass:0,feriali:0,reg:0,domFest:[],righe:[]};
-  for(let d=1;d<=n;d++){const s=y+'-'+pad(m+1)+'-'+pad(d);const r=calc(s);const g=S.giorni[s];
+  for(let d=1;d<=n;d++){const s=y+'-'+pad(m+1)+'-'+pad(d);const r=calc(s);const g=getG(s);
     if(r.T>0)o.feriali++;
     if(fest(s)&&parse(s).getDay()===0)o.domFest.push(fest(s));
     if(g){o.reg++;['lav','ord','str','strSab','manc','fe','pe'].forEach(k=>o[k]+=r[k]);
@@ -328,31 +337,35 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dat
 const kpi=(v,l,cls='')=>`<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
 
 function renderOggi(){
-  const s=oggiS(),d=new Date(),g=S.giorni[s],r=calc(s);
+  const s=oggiS(),d=new Date(),g=getG(s),r=calc(s);
   $('o-data').textContent=GG[d.getDay()]+' '+d.getDate()+' '+MESI[d.getMonth()]+(fest(s)?' · '+fest(s):'');
   let live=r.lav;
   if(g&&g.e&&!g.u){const now=d.getHours()*60+d.getMinutes();live=Math.max(0,now-tmin(g.e)-(now-tmin(g.e)>300?(+g.p||0):0))}
   $('o-ore').textContent=hm(live);
-  $('o-info').textContent=!g?'Nessuna timbratura oggi':g.t==='lavoro'||g.t==='sw'?(g.e?'Entrata '+g.e:'')+(g.u?' · uscita '+g.u:' · in corso')+(r.str?' · straordinario '+hm(r.str):'')+(r.strSab?' · straordinario '+hm(r.strSab):'')+(r.manc?' · mancano '+hm(r.manc):''):TN[g.t];
-  $('o-in').textContent=g?.e?'Entrata '+g.e+' (cambia)':'Timbra entrata';
-  $('o-out').textContent=g?.u?'Uscita '+g.u+' (cambia)':'Timbra uscita';
+  $('o-info').textContent=g&&g.auto?'Giornata normale '+g.e+'–'+g.u+', conteggiata in automatico':!g?(target(s)?'Nessun dato':'Giorno non lavorativo'):g.t==='lavoro'||g.t==='sw'?(g.e?'Entrata '+g.e:'')+(g.u?' · uscita '+g.u:' · in corso')+(r.str?' · straordinario '+hm(r.str):'')+(r.strSab?' · straordinario '+hm(r.strSab):'')+(r.manc?' · mancano '+hm(r.manc):''):TN[g.t];
+  $('o-minus').disabled=!(g&&g.u&&(r.str||r.strSab));
   const t=new Date();const o=mese(t.getFullYear(),t.getMonth());
   $('o-kpi').innerHTML=kpi(hm(o.str+o.strSab),'straordinari','acc')+kpi(hm(o.lav),'ore lavorate')+kpi(o.gu+o.gsw,'giorni lavorati')+kpi(hm(o.manc),'ore mancanti');
   const b=saldiOggi(),h=C().ore||8;
   $('o-bal').innerHTML=kpi(hd(b.f)+' h','ferie · '+hd(b.f/h)+' giorni','acc')+kpi(hd(b.p)+' h','permessi · '+hd(b.p/h)+' giorni','acc');
 }
-$('o-in').onclick=()=>{const s=oggiS(),d=new Date(),g={...(S.giorni[s]||{t:'lavoro',p:C().pausa})};if(!['lavoro','sw'].includes(g.t))g.t='lavoro';g.e=pad(d.getHours())+':'+pad(d.getMinutes());salvaGiorno(s,g);toast('Entrata segnata alle '+g.e)};
-$('o-out').onclick=()=>{const s=oggiS(),d=new Date(),g={...(S.giorni[s]||{t:'lavoro',p:C().pausa})};if(!['lavoro','sw'].includes(g.t))g.t='lavoro';g.u=pad(d.getHours())+':'+pad(d.getMinutes());if(!g.e){openDay(s,g);toast('Manca l\'entrata: inseriscila');return}salvaGiorno(s,g);toast('Uscita segnata alle '+g.u)};
+function sposta(min){const s=oggiS();let g=getG(s);
+  if(!g||!['lavoro','sw'].includes(g.t)||!g.u){openDay(s,{t:'lavoro',e:C().ein,u:C().eout,p:C().pausa});toast('Imposta gli orari di oggi');return}
+  g={...g};delete g.auto;let u=tmin(g.u)+min;if(u<tmin(g.e))return;g.u=pad(Math.floor(u/60)%24)+':'+pad(u%60);
+  salvaGiorno(s,g);const r=calc(s);toast('Uscita alle '+g.u+(r.str+r.strSab?' · straordinario '+hm(r.str+r.strSab):''))}
+$('o-plus').onclick=()=>sposta(30);
+$('o-minus').onclick=()=>sposta(-30);
 $('o-edit').onclick=()=>openDay(oggiS());
 
 function renderMese(){
   $('m-tit').textContent=MESI[cm]+' '+cy;
   const first=new Date(cy,cm,1),n=new Date(cy,cm+1,0).getDate(),off=(first.getDay()+6)%7,t=oggiS();
   let h=['lun','mar','mer','gio','ven','sab','dom'].map(x=>`<div class="dw">${x}</div>`).join('')+'<div></div>'.repeat(off);
-  for(let d=1;d<=n;d++){const s=ym(cy,cm)+'-'+pad(d),g=S.giorni[s],r=calc(s),dow=parse(s).getDay(),f=fest(s);
+  for(let d=1;d<=n;d++){const s=ym(cy,cm)+'-'+pad(d),g=getG(s),r=calc(s),dow=parse(s).getDay(),f=fest(s);
     let x='';if(g){if(g.t==='lavoro'||g.t==='sw')x=g.e?(g.e+(g.u?'–'+g.u:'')):TN[g.t];else x=TN[g.t]+(g.pe&&g.t==='permesso'?' '+hd(g.pe)+'h':'')}else if(f)x=f;
     const ex=r.str+r.strSab;
-    h+=`<button data-d="${s}" class="${dow===0||dow===6?'we':''} ${f?'hol':''} ${s===t?'now':''}" ${g?`data-t="${g.t}"`:''} aria-label="${d} ${MESI[cm]}${g?', '+TN[g.t]:''}"><span class="n">${d}</span>${ex?`<span class="ex">+${hm(ex)}</span>`:''}${r.manc?`<span class="ex">-${hm(r.manc)}</span>`:''}<span class="x">${esc(x)}</span></button>`}
+    if(g&&g.auto)x='normale';
+    h+=`<button data-d="${s}" class="${dow===0||dow===6?'we':''} ${f?'hol':''} ${s===t?'now':''} ${g&&g.auto?'auto':''}" ${g?`data-t="${g.t}"`:''} aria-label="${d} ${MESI[cm]}${g?', '+TN[g.t]:''}"><span class="n">${d}</span>${ex?`<span class="ex">+${hm(ex)}</span>`:''}${r.manc?`<span class="ex">-${hm(r.manc)}</span>`:''}<span class="x">${esc(x)}</span></button>`}
   $('cal').innerHTML=h;
   $('cal').querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>openDay(b.dataset.d));
   $('leg').innerHTML=TIPI.map(([k,l])=>`<span><i style="background:var(--c-${k==='lavoro'?'lav':k==='permesso'?'per':k==='ferie'?'fer':k==='malattia'?'mal':k==='festivo'?'fest':k==='assenza'?'ass':'sw'})"></i>${l}</span>`).join('');
@@ -405,19 +418,19 @@ $('b-save').onclick=()=>{const id=$('b-mese').value;if(!id){toast('Scegli il mes
 $('b-del').onclick=()=>{const id=$('b-mese').value;if(!S.buste[id])return;if($('b-del').dataset.c!==id){$('b-del').dataset.c=id;$('b-del').textContent='Tocca di nuovo per eliminare';return}$('b-del').dataset.c='';$('b-del').textContent='Elimina';salvaBusta(id,null);$('b-form').open=false};
 
 function renderImp(){document.querySelectorAll('#v-imp [data-k]').forEach(i=>{if(document.activeElement!==i)i.value=S.cfg[i.dataset.k]??''})}
-document.querySelectorAll('#v-imp [data-k]').forEach(i=>i.onchange=()=>{const k=i.dataset.k;S.cfg[k]=i.type==='number'?(i.value===''?0:+i.value):i.value;for(const x in hcache)delete hcache[x];salvaCfg();toast('Salvato')});
+document.querySelectorAll('#v-imp [data-k]').forEach(i=>i.onchange=()=>{const k=i.dataset.k;S.cfg[k]=i.type==='number'||k==='auto'?(i.value===''?0:+i.value):i.value;for(const x in hcache)delete hcache[x];salvaCfg();toast('Salvato')});
 
 /* editor giornata */
 let ed=null;
 function openDay(s,pre){
-  const g=pre||S.giorni[s]||{};const d=parse(s);
+  const g=pre||getG(s)||{};const d=parse(s);
   ed={s,g:{t:g.t||'',e:g.e||'',u:g.u||'',p:g.p??'',fe:g.fe??'',pe:g.pe??'',n:g.n||''}};
   fillEd();$('sheet').hidden=false;$('d-close').focus();snap();
 }
 function fillEd(){
   const{s,g}=ed;const d=parse(s);
   $('d-tit').textContent=GG[d.getDay()]+' '+d.getDate()+' '+MESI[d.getMonth()];
-  $('d-hol').textContent=(fest(s)?fest(s)+'. ':'')+(target(s)?'Giorno lavorativo: '+hd(C().ore)+' ore':'Non lavorativo: le ore lavorate contano tutte come straordinario');
+  $('d-hol').textContent=(S.giorni[s]||!isAuto(s)?'':'Giornata normale automatica: cambia solo se c\'è un\'eccezione. ')+(fest(s)?fest(s)+'. ':'')+(target(s)?'Giorno lavorativo: '+hd(C().ore)+' ore':'Non lavorativo: le ore lavorate contano tutte come straordinario');
   $('d-types').innerHTML=TIPI.map(([k,l])=>`<button data-k="${k}" aria-pressed="${g.t===k}">${l}</button>`).join('');
   $('d-types').querySelectorAll('button').forEach(b=>b.onclick=()=>setTipo(b.dataset.k));
   ['e','u','p','fe','pe','n'].forEach(k=>$('d-'+k).value=g[k]??'');
@@ -441,7 +454,7 @@ $('d-close').onclick=closeEd;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeEd()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&ed)closeEd()});
 $('d-save').onclick=()=>{readEd();const g=clean(ed.g);if(g&&(g.t==='lavoro'||g.t==='sw')&&g.e&&g.u&&g.u===g.e){toast('Entrata e uscita uguali');return}salvaGiorno(ed.s,g);closeEd();toast('Giornata salvata')};
-$('d-clear').onclick=()=>{salvaGiorno(ed.s,null);closeEd();toast('Giornata svuotata')};
+$('d-clear').onclick=()=>{salvaGiorno(ed.s,null);closeEd();toast(isAuto(ed.s)?'Torna giornata normale':'Giornata svuotata')};
 
 function renderAll(){({oggi:renderOggi,mese:renderMese,saldi:renderSaldi,busta:renderBusta,imp:renderImp})[view]()}
 
