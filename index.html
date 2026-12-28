@@ -191,6 +191,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
     <div><label for="c-paga">Paga oraria €</label><input type="number" step="0.00001" id="c-paga" data-k="paga"></div>
     <div><label for="c-mag">Maggiorazione straordinario %</label><input type="number" step="1" id="c-mag" data-k="mag"></div>
     <div><label for="c-magsab">Maggiorazione sabato %</label><input type="number" step="1" id="c-magsab" data-k="magsab"></div>
+    <div><label for="c-paga0">Paga oraria prima dell'aumento €</label><input type="number" step="0.00001" id="c-paga0" data-k="paga0"></div>
+    <div><label for="c-pagada">Aumento in vigore da</label><input type="month" id="c-pagada" data-k="pagaDa"></div>
   </div>
   <h2>Saldi di partenza</h2>
   <p class="note">Copia i numeri della colonna "Saldo" dell'ultima busta. L'app aggiunge la maturazione di ogni mese successivo e toglie le ferie e i permessi che segni dopo la data indicata.</p>
@@ -254,12 +256,15 @@ const hd=h=>(Math.round(h*100)/100).toLocaleString('it-IT',{maximumFractionDigit
 const eur=v=>v.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const tmin=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
 
-const DEF={ore:8,pausa:60,blk:30,ein:'08:30',eout:'17:30',patr:'',paga:0,mag:25,magsab:25,sf:0,sp:0,mf:13.33333,mp:8.66667,mat:'',god:'',auto:1,autoDa:''};
+const DEF={ore:8,pausa:60,blk:30,ein:'08:30',eout:'17:30',patr:'',paga:0,mag:25,magsab:25,sf:0,sp:0,mf:13.33333,mp:8.66667,mat:'',god:'',auto:1,autoDa:'',paga0:0,pagaDa:''};
 let S={cfg:{...DEF},giorni:{},buste:{}};
 let db=null,dbOk=false;
 try{const c=JSON.parse(localStorage.getItem('pf-cache')||'null');if(c&&c.giorni)S={cfg:{...DEF,...c.cfg},giorni:c.giorni,buste:c.buste||{}}}catch(e){}
 const cache=()=>{try{localStorage.setItem('pf-cache',JSON.stringify(S))}catch(e){}};
 const C=()=>S.cfg;
+/* paga oraria del mese: quella precedente fino al mese prima dell'aumento */
+const pagaDi=(y,m)=>{const c=S.cfg;return c.pagaDa&&+c.paga0&&ym(y,m)<c.pagaDa?+c.paga0:+c.paga||0};
+const valStr=(o,y,m)=>{const p=pagaDi(y,m),c=S.cfg;return p?(o.str/60)*p*(1+c.mag/100)+(o.strSab/60)*p*(1+c.magsab/100):0};
 
 /* festività */
 const pasqua=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)};
@@ -369,7 +374,7 @@ function renderMese(){
   $('cal').innerHTML=h;
   $('cal').querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>openDay(b.dataset.d));
   $('leg').innerHTML=TIPI.map(([k,l])=>`<span><i style="background:var(--c-${k==='lavoro'?'lav':k==='permesso'?'per':k==='ferie'?'fer':k==='malattia'?'mal':k==='festivo'?'fest':k==='assenza'?'ass':'sw'})"></i>${l}</span>`).join('');
-  const o=mese(cy,cm),c=C(),euro=c.paga?(o.str/60)*c.paga*(1+c.mag/100)+(o.strSab/60)*c.paga*(1+c.magsab/100):0;
+  const o=mese(cy,cm),c=C(),euro=valStr(o,cy,cm);
   $('m-kpi').innerHTML=kpi(hm(o.str+o.strSab),'straordinari'+(o.strSab?' (di cui sab/fest '+hm(o.strSab)+')':''),'acc')+(euro?kpi(eur(euro),'valore straordinari lordo, stima'):'')+kpi(hm(o.ord),'ore ordinarie')+kpi(o.gu+o.gsw,'giorni lavorati')+kpi(hd(o.fe)+' h','ferie usate')+kpi(hd(o.pe)+' h','permessi usati')+kpi(hm(o.manc),'ore mancanti')+kpi(o.reg+' / '+o.feriali,'giorni segnati / lavorativi')+(o.domFest.length?kpi(o.domFest.length,'festività di domenica ('+o.domFest.join(', ')+'): spetta un giorno pagato in più','warn'):'');
 }
 $('m-prev').onclick=()=>{cm--;if(cm<0){cm=11;cy--}renderMese()};
@@ -392,7 +397,7 @@ function renderBusta(){
   if(!ids.length){$('b-list').innerHTML='<p class="note">Nessuna busta inserita.</p>';return}
   $('b-list').innerHTML=ids.map(id=>{const b=S.buste[id],c=C();const vy=+(b.var||id).slice(0,4),vm=+(b.var||id).slice(5)-1;const o=mese(vy,vm);
     const ultimoVar=new Date(vy,vm+1,0);const sal=saldiAl(iso(ultimoVar),id);
-    const mioStr=(o.str+o.strSab)/60,mioEur=c.paga?(o.str/60)*c.paga*(1+c.mag/100)+(o.strSab/60)*c.paga*(1+c.magsab/100):null;
+    const mioStr=(o.str+o.strSab)/60,mioEur=pagaDi(vy,vm)?valStr(o,vy,vm):null;
     const base=c.mat&&mi(id)<=mi(c.mat);
     const r=(l,mio,loro,fmt,u='')=>`<tr><td>${l}</td><td class="num">${mio==null?'—':fmt(mio)+u}</td><td class="num">${loro==null||loro===''?'—':fmt(+loro)+u}</td>${mio==null?'<td class="num">—</td>':diffCell(mio,loro===''||loro==null?null:+loro,fmt)}</tr>`;
     return `<div class="card"><div class="row" style="justify-content:space-between"><h3>Busta di ${MESI[+id.slice(5)-1]} ${id.slice(0,4)}</h3><button data-b="${id}">Modifica</button></div>
@@ -472,7 +477,7 @@ $('m-pdf').onclick=async()=>{
   const fine=new Date(cy,cm+1,0);const sal=saldiAl(iso(fine)<oggiS()?iso(fine):oggiS(),ym(cy,cm));
   let y=18;doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Riepilogo presenze - '+MESI[cm]+' '+cy,14,y);y+=8;
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(100);doc.text('Creato il '+new Date().toLocaleDateString('it-IT'),14,y);doc.setTextColor(0);y+=8;
-  const euro=c.paga?(o.str/60)*c.paga*(1+c.mag/100)+(o.strSab/60)*c.paga*(1+c.magsab/100):0;
+  const euro=valStr(o,cy,cm);
   const tot=[['Giorni lavorati',String(o.gu+o.gsw)],['Ore lavorate',hm(o.lav)],['Ore ordinarie',hm(o.ord)],['Straordinari feriali',hm(o.str)],['Straordinari sabato/festivi',hm(o.strSab)],['Ore mancanti',hm(o.manc)],['Ferie usate',hd(o.fe)+' h'],['Permessi usati',hd(o.pe)+' h'],['Giorni di malattia',String(o.gmal)]];
   if(euro)tot.push(['Valore straordinari (stima lorda)',eur(euro)]);
   tot.push(['Saldo ferie a fine mese',hd(sal.f)+' h'],['Saldo permessi a fine mese',hd(sal.p)+' h']);
