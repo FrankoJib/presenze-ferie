@@ -231,6 +231,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <div class="grid2" style="margin-top:12px">
     <div><label for="d-fe">Ore di ferie</label><input type="number" step="0.5" inputmode="decimal" id="d-fe"></div>
     <div><label for="d-pe">Ore di permesso</label><input type="number" step="0.5" inputmode="decimal" id="d-pe"></div>
+    <div><label for="d-ch">Ore di chiusura aziendale</label><input type="number" step="0.5" inputmode="decimal" id="d-ch"></div>
   </div>
   <div class="calc" id="d-calc"></div>
   <div><label for="d-n">Nota</label><input id="d-n" placeholder="es. trasferta, riunione lunga…"></div>
@@ -294,7 +295,7 @@ function calc(s,g){
   if(g.t==='lavoro'||g.t==='sw'){
     const e=tmin(g.e),u=tmin(g.u);
     if(e!=null&&u!=null){let w=u-e;if(w<0)w+=1440;w-=(+g.p||0);r.lav=Math.max(0,w)}
-    const need=Math.max(0,T-(r.fe+r.pe)*60),blk=Math.max(1,+C().blk||1);
+    const need=Math.max(0,T-(r.fe+r.pe+(+g.ch||0))*60),blk=Math.max(1,+C().blk||1);
     if(e!=null&&u!=null){
       const extra=r.lav-need;
       if(T===0){r.strSab=Math.floor(r.lav/blk)*blk}
@@ -431,7 +432,7 @@ document.querySelectorAll('#v-imp [data-k]').forEach(i=>i.onchange=()=>{const k=
 let ed=null;
 function openDay(s,pre){
   const g=pre||getG(s)||{};const d=parse(s);
-  ed={s,g:{t:g.t||'',e:g.e||'',u:g.u||'',p:g.p??'',fe:g.fe??'',pe:g.pe??'',n:g.n||''}};
+  ed={s,g:{t:g.t||'',e:g.e||'',u:g.u||'',p:g.p??'',fe:g.fe??'',pe:g.pe??'',ch:g.ch??'',n:g.n||''}};
   fillEd();$('sheet').hidden=false;$('d-close').focus();snap();
 }
 function fillEd(){
@@ -440,7 +441,7 @@ function fillEd(){
   $('d-hol').textContent=(S.giorni[s]||!isAuto(s)?'':'Giornata normale automatica: cambia solo se c\'è un\'eccezione. ')+(fest(s)?fest(s)+'. ':'')+(target(s)?'Giorno lavorativo: '+hd(C().ore)+' ore':'Non lavorativo: le ore lavorate contano tutte come straordinario');
   $('d-types').innerHTML=TIPI.map(([k,l])=>`<button data-k="${k}" aria-pressed="${g.t===k}">${l}</button>`).join('');
   $('d-types').querySelectorAll('button').forEach(b=>b.onclick=()=>setTipo(b.dataset.k));
-  ['e','u','p','fe','pe','n'].forEach(k=>$('d-'+k).value=g[k]??'');
+  ['e','u','p','fe','pe','ch','n'].forEach(k=>$('d-'+k).value=g[k]??'');
   $('d-times').style.display=g.t==='lavoro'||g.t==='sw'?'':'none';
   calcEd();
 }
@@ -450,12 +451,12 @@ function setTipo(k){const T=target(ed.s)/60,g=ed.g;g.t=k;
   if(k==='permesso'){g.pe=T;g.fe='';g.e=g.u=''}
   if(['malattia','festivo','assenza'].includes(k)){g.fe=g.pe='';g.e=g.u=''}
   fillEd();snap()}
-function readEd(){['e','u','p','fe','pe','n'].forEach(k=>ed.g[k]=$('d-'+k).value)}
+function readEd(){['e','u','p','fe','pe','ch','n'].forEach(k=>ed.g[k]=$('d-'+k).value)}
 function calcEd(){readEd();const g=clean(ed.g);const r=calc(ed.s,g);
   let t='';if(!g){t='Giornata vuota'}else if(g.t==='lavoro'||g.t==='sw'){t=`Lavorate <b>${hm(r.lav)}</b>`+(r.str?` · straordinario <b>${hm(r.str)}</b>`:'')+(r.strSab?` · straordinario <b>${hm(r.strSab)}</b>`:'')+(r.manc?` · <span class="warn">mancano ${hm(r.manc)}</span> (coprile con un permesso?)`:'');const extra=r.lav-Math.max(0,r.T-(r.fe+r.pe)*60);if(r.T&&extra>0&&extra%C().blk)t+=` <span class="note">(${hm(extra%C().blk)} non contati: blocchi da ${C().blk} min)</span>`}else t=TN[g.t]+(r.fe?' · '+hd(r.fe)+' h di ferie':'')+(r.pe?' · '+hd(r.pe)+' h di permesso':'');
   $('d-calc').innerHTML=t}
-function clean(g){if(!g.t&&!g.fe&&!g.pe)return null;const o={t:g.t||'lavoro'};if(g.e)o.e=g.e;if(g.u)o.u=g.u;if(g.p!==''&&g.p!=null)o.p=+g.p;if(+g.fe)o.fe=+g.fe;if(+g.pe)o.pe=+g.pe;if(g.n&&g.n.trim())o.n=g.n.trim();return o}
-['e','u','p','fe','pe','n'].forEach(k=>$('d-'+k).addEventListener('input',()=>{calcEd();snap()}));
+function clean(g){if(!g.t&&!g.fe&&!g.pe)return null;const o={t:g.t||'lavoro'};if(g.e)o.e=g.e;if(g.u)o.u=g.u;if(g.p!==''&&g.p!=null)o.p=+g.p;if(+g.fe)o.fe=+g.fe;if(+g.pe)o.pe=+g.pe;if(+g.ch)o.ch=+g.ch;if(g.n&&g.n.trim())o.n=g.n.trim();return o}
+['e','u','p','fe','pe','ch','n'].forEach(k=>$('d-'+k).addEventListener('input',()=>{calcEd();snap()}));
 function closeEd(){$('sheet').hidden=true;ed=null;snap()}
 $('d-close').onclick=closeEd;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeEd()};
