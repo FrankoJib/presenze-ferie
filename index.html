@@ -188,12 +188,12 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
   <p class="note">Ogni giorno feriale non festivo già passato conta da solo come giornata normale con l'orario abituale. Segna solo le eccezioni: straordinari, ferie, permessi, malattia, sabati.</p>
   <h2>Paga</h2>
   <div class="grid3">
-    <div><label for="c-paga">Paga oraria €</label><input type="number" step="0.00001" id="c-paga" data-k="paga"></div>
+    <div><label for="c-paga">Paga oraria attuale €</label><input type="number" step="0.00001" id="c-paga" data-k="paga"></div>
     <div><label for="c-mag">Maggiorazione straordinario %</label><input type="number" step="1" id="c-mag" data-k="mag"></div>
     <div><label for="c-magsab">Maggiorazione sabato %</label><input type="number" step="1" id="c-magsab" data-k="magsab"></div>
-    <div><label for="c-paga0">Paga oraria prima dell'aumento €</label><input type="number" step="0.00001" id="c-paga0" data-k="paga0"></div>
-    <div><label for="c-pagada">Aumento in vigore da</label><input type="month" id="c-pagada" data-k="pagaDa"></div>
   </div>
+  <div style="margin-top:12px"><label for="c-storico">Paghe orarie precedenti (mese fino a cui valevano = paga)</label><input id="c-storico" data-k="storico" placeholder="es. 2025-12=10.50, 2026-06=11.20"></div>
+  <p class="note">La paga oraria sopra vale dal mese dopo l'ultimo indicato qui. Serve a calcolare gli straordinari dei mesi vecchi con la paga di allora.</p>
   <h2>Saldi di partenza</h2>
   <p class="note">Copia i numeri della colonna "Saldo" dell'ultima busta. L'app aggiunge la maturazione di ogni mese successivo e toglie le ferie e i permessi che segni dopo la data indicata.</p>
   <div class="grid2">
@@ -256,14 +256,16 @@ const hd=h=>(Math.round(h*100)/100).toLocaleString('it-IT',{maximumFractionDigit
 const eur=v=>v.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const tmin=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
 
-const DEF={ore:8,pausa:60,blk:30,ein:'08:30',eout:'17:30',patr:'',paga:0,mag:25,magsab:25,sf:0,sp:0,mf:13.33333,mp:8.66667,mat:'',god:'',auto:1,autoDa:'',paga0:0,pagaDa:''};
+const DEF={ore:8,pausa:60,blk:30,ein:'08:30',eout:'17:30',patr:'',paga:0,mag:25,magsab:25,sf:0,sp:0,mf:13.33333,mp:8.66667,mat:'',god:'',auto:1,autoDa:'',paga0:0,pagaDa:'',storico:''};
 let S={cfg:{...DEF},giorni:{},buste:{}};
 let db=null,dbOk=false;
 try{const c=JSON.parse(localStorage.getItem('pf-cache')||'null');if(c&&c.giorni)S={cfg:{...DEF,...c.cfg},giorni:c.giorni,buste:c.buste||{}}}catch(e){}
 const cache=()=>{try{localStorage.setItem('pf-cache',JSON.stringify(S))}catch(e){}};
 const C=()=>S.cfg;
 /* paga oraria del mese: quella precedente fino al mese prima dell'aumento */
-const pagaDi=(y,m)=>{const c=S.cfg;return c.pagaDa&&+c.paga0&&ym(y,m)<c.pagaDa?+c.paga0:+c.paga||0};
+/* storico: "2025-12=10.50, 2026-06=11.20" vuol dire paga valida fino a quel mese compreso */
+const storico=()=>String(S.cfg.storico||'').split(/[,;\n]+/).map(x=>/^\s*(\d{4}-\d{2})\s*=\s*([\d.,]+)\s*$/.exec(x)).filter(Boolean).map(m=>({fino:m[1],p:+m[2].replace(',','.')})).sort((a,b)=>a.fino<b.fino?-1:1);
+const pagaDi=(y,m)=>{const c=S.cfg,k=ym(y,m);for(const x of storico())if(k<=x.fino)return x.p;return c.pagaDa&&+c.paga0&&k<c.pagaDa?+c.paga0:+c.paga||0};
 const valStr=(o,y,m)=>{const p=pagaDi(y,m),c=S.cfg;return p?(o.str/60)*p*(1+c.mag/100)+(o.strSab/60)*p*(1+c.magsab/100):0};
 
 /* festività */
